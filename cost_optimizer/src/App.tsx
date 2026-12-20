@@ -3,6 +3,9 @@ import { useEffect, useState } from "react";
 import type { Workload } from "./types";
 import WorkloadForm from "./components/WorkloadForm";
 import WorkloadCard from "./components/WorkloadCard";
+import CostSummary from "./components/CostSummary";
+import { calculateWorkloadCostSummary } from "./utils/workloadCostSummary";
+import { compareModels } from "./utils/modelComparison";
 import "./App.css";
 
 function App() {
@@ -32,6 +35,25 @@ function App() {
     );
   }
 
+  const costSummary = calculateWorkloadCostSummary(workloads);
+  const recommendations = workloads.map(workload => {
+    let alternatives: ReturnType<typeof compareModels> = [];
+    try {
+      alternatives = compareModels(workload);
+    } catch {
+      alternatives = [];
+    }
+    return {
+      workload,
+      recommended: alternatives[0],
+      optimizedMonthlyCost: alternatives[0]?.monthlyCost ?? 0
+    };
+  });
+  const optimizedCost = recommendations.reduce(
+    (total, item) => total + item.optimizedMonthlyCost,
+    0
+  );
+
   return (
     <main className="container">
       <header>
@@ -40,6 +62,30 @@ function App() {
       </header>
 
       <WorkloadForm onAdd={addWorkload} />
+
+      {workloads.length > 0 &&
+        costSummary.unavailableWorkloads.length === 0 && (
+          <CostSummary
+            totalCost={costSummary.totalCost}
+            totalInputCost={costSummary.totalInputCost}
+            totalOutputCost={costSummary.totalOutputCost}
+            optimizedCost={optimizedCost}
+            recommendations={recommendations}
+          />
+        )}
+
+      {costSummary.unavailableWorkloads.length > 0 && (
+        <div className="error" role="alert">
+          <p>Unable to calculate a complete monthly estimate:</p>
+          <ul>
+            {costSummary.unavailableWorkloads.map(item => (
+              <li key={item.id}>
+                {item.provider} / {item.model}: {item.reason}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       <section className="workload-section">
         <h2>Your Workloads ({workloads.length})</h2>

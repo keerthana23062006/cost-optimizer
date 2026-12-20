@@ -1,5 +1,17 @@
 # React + TypeScript + Vite
 
+## LLM workload extraction
+
+The workload form accepts plain-English descriptions and validates extracted fields with Zod. To connect an OpenAI-compatible chat completions API, create a `.env.local` file:
+
+```text
+VITE_LLM_API_URL=https://api.example.com/v1/chat/completions
+VITE_LLM_API_KEY=your_api_key
+VITE_LLM_MODEL=gpt-4o-mini
+```
+
+Do not use a production secret directly in a browser build. If API credentials are absent or the request fails, the app creates editable local fallback values instead.
+
 This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
 
 Currently, two official plugins are available:

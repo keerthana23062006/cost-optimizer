@@ -1,17 +1,26 @@
 
 import { useState } from "react";
 import type { Workload } from "../types";
-import { providers, modelsByProvider } from "../data/models";
+import { modelPricing } from "../data/models";
+import { extractWorkloadLocally, extractWorkloadWithAI } from "../services/aiService";
+
+const providers = Array.from(
+  new Set(modelPricing.map(item => item.provider))
+);
+
+function modelsForProvider(provider: string) {
+  return modelPricing
+    .filter(item => item.provider === provider)
+    .map(item => item.model);
+}
 
 interface Props {
   onAdd: (workload: Workload) => void;
 }
 
 function WorkloadForm({ onAdd }: Props) {
-  const [provider, setProvider] = useState("OpenAI");
-  const [model, setModel] = useState(
-    modelsByProvider["OpenAI"][0]
-  );
+  const [provider, setProvider] = useState(modelPricing[0].provider);
+  const [model, setModel] = useState(modelPricing[0].model);
 
   const [requests, setRequests] = useState("50000");
   const [inputTokens, setInputTokens] = useState("2000");
@@ -25,10 +34,13 @@ function WorkloadForm({ onAdd }: Props) {
   const [batchEligible, setBatchEligible] = useState("10");
 
   const [error, setError] = useState("");
+  const [description, setDescription] = useState("");
+  const [aiStatus, setAiStatus] = useState("");
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
 
   function handleProviderChange(value: string) {
     setProvider(value);
-    setModel(modelsByProvider[value][0]);
+    setModel(modelsForProvider(value)[0]);
   }
 
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -77,11 +89,94 @@ function WorkloadForm({ onAdd }: Props) {
     };
 
     onAdd(newWorkload);
+    setDescription("");
+  }
+
+  async function handleAnalyze() {
+    setError("");
+    setAiStatus("");
+    if (!description.trim()) {
+      setError("Describe the workload before analyzing it.");
+      return;
+    }
+
+    setIsAnalyzing(true);
+    try {
+      const extracted = await extractWorkloadWithAI(description);
+      applyExtractedValues(extracted);
+      setAiStatus("AI extracted and validated the workload. Review it below before adding.");
+    } catch (aiError) {
+      try {
+        const fallback = extractWorkloadLocally(description);
+        applyExtractedValues(fallback);
+        setAiStatus(
+          `AI unavailable: ${aiError instanceof Error ? aiError.message : "Unknown error."} Local fallback values are ready to edit manually.`
+        );
+      } catch {
+        setError("The AI and local fallback could not create valid workload details.");
+      }
+    } finally {
+      setIsAnalyzing(false);
+    }
+  }
+
+  function applyExtractedValues(extracted: {
+    provider: string;
+    model: string;
+    requestsPerMonth: number;
+    inputTokens: number;
+    outputTokens: number;
+    taskType: Workload["taskType"];
+    qualityRequirement: Workload["qualityRequirement"];
+    repeatedPrefixPercentage: number;
+    batchEligiblePercentage: number;
+  }) {
+    const nextProvider = providers.includes(extracted.provider)
+      ? extracted.provider
+      : modelPricing[0].provider;
+    const nextModels = modelsForProvider(nextProvider);
+    setProvider(nextProvider);
+    setModel(nextModels.includes(extracted.model) ? extracted.model : nextModels[0]);
+    setRequests(String(extracted.requestsPerMonth));
+    setInputTokens(String(extracted.inputTokens));
+    setOutputTokens(String(extracted.outputTokens));
+    setTaskType(extracted.taskType);
+    setQuality(extracted.qualityRequirement);
+    setRepeatedPrefix(String(extracted.repeatedPrefixPercentage));
+    setBatchEligible(String(extracted.batchEligiblePercentage));
   }
 
   return (
     <form className="workload-form" onSubmit={handleSubmit}>
-      <h2>Add a workload</h2>
+      <div className="form-heading">
+        <div>
+          <span className="eyebrow">WORKLOAD INPUT</span>
+          <h2>Describe your AI usage</h2>
+        </div>
+        <span className="step-badge">Step 1 of 2</span>
+      </div>
+
+      <label htmlFor="workload-description">Plain-English description</label>
+      <textarea
+        id="workload-description"
+        rows={5}
+        value={description}
+        placeholder="Example: We run 50,000 chat requests per month using 2,000 input tokens and 500 output tokens. 30% have a repeated prefix."
+        onChange={e => setDescription(e.target.value)}
+      />
+      <button
+        type="button"
+        className="analyze-button"
+        onClick={handleAnalyze}
+        disabled={isAnalyzing}
+      >
+        {isAnalyzing ? "Analyzing workload..." : "Extract workload with AI"}
+      </button>
+      {aiStatus && <p className="ai-status" role="status">{aiStatus}</p>}
+
+      <div className="review-divider">
+        <span>Review & edit details</span>
+      </div>
 
       <label>AI Provider</label>
       <select
@@ -98,7 +193,7 @@ function WorkloadForm({ onAdd }: Props) {
         value={model}
         onChange={e => setModel(e.target.value)}
       >
-        {modelsByProvider[provider].map(item => (
+        {modelsForProvider(provider).map(item => (
           <option key={item} value={item}>{item}</option>
         ))}
       </select>
