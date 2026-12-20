@@ -11,6 +11,7 @@ node_modules
 dist
 dist-ssr
 *.local
+cost-optimizer.sqlite
 
 # Editor directories and files
 .vscode/*

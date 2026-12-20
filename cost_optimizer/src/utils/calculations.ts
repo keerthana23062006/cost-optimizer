@@ -40,6 +40,38 @@ export interface CostBreakdown {
   pricingNotes: string[];
 }
 
+export interface LeverSavings {
+  baseCost: number;
+  downgradeCost: number;
+  cachingSavings: number;
+  batchSavings: number;
+  routingSavings: number;
+  committedCapacitySavings: number;
+  optimizedMonthlyCost: number;
+  monthlySavings: number;
+  annualSavings: number;
+  routingPercentage: number;
+  routingReason: string;
+  leverOrder: string[];
+}
+
+export function calculateModelBaseCost(
+  workload: Workload,
+  model: ModelPricing
+): number {
+  const rates =
+    model.longContextPricing &&
+    workload.inputTokens > model.longContextPricing.thresholdInputTokens
+      ? model.longContextPricing
+      : model;
+
+  return (
+    (workload.requestsPerMonth * workload.inputTokens * rates.inputPrice +
+      workload.requestsPerMonth * workload.outputTokens * rates.outputPrice) /
+    1_000_000
+  );
+}
+
 export function roundCurrency(value: number): number {
   if (!Number.isFinite(value)) {
     throw new Error("Currency values must be finite numbers.");
@@ -125,6 +157,9 @@ export function calculateWorkloadCostBreakdown(
   }
   if (requests <= 0) {
     throw new Error("Requests must be greater than zero.");
+  }
+  if (inputTokens < 0 || outputTokens < 0) {
+    throw new Error("All values must be valid non-negative numbers.");
   }
   if (percentages.some(value => value < 0 || value > 100)) {
     throw new Error("Workload percentages must be between 0 and 100.");

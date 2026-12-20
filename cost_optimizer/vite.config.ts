@@ -8,4 +8,10 @@ export default defineConfig({
     apply: 'serve',
   },
   plugins: [react()],
+  server: {
+    proxy: {
+      '/api': 'http://localhost:4174',
+      '/report': 'http://localhost:4174'
+    }
+  }
 })

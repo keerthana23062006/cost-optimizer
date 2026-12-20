@@ -21,6 +21,8 @@ export interface WorkloadFeatureNotice {
 }
 
 export interface WorkloadCostSummary extends CostBreakdown {
+  totalInputCost: number;
+  totalOutputCost: number;
   unavailableWorkloads: UnavailableWorkloadCost[];
   featureNotices: WorkloadFeatureNotice[];
 }
@@ -39,6 +41,8 @@ export function calculateWorkloadCostSummary(
     totalCost: 0,
     cachedInputTokens: 0,
     batchEligibleRequests: 0,
+    totalInputCost: 0,
+    totalOutputCost: 0,
     unsupportedFeatures: [],
     pricingNotes: [],
     unavailableWorkloads: [],
@@ -64,13 +68,31 @@ export function calculateWorkloadCostSummary(
 
     try {
       const cost = calculateModelCostBreakdown(workload, model);
+      const rates =
+        model.longContextPricing &&
+        workload.inputTokens > model.longContextPricing.thresholdInputTokens
+          ? model.longContextPricing
+          : model;
+      const baseInputCost =
+        workload.requestsPerMonth *
+        workload.inputTokens *
+        rates.inputPrice /
+        1_000_000;
+      const baseOutputCost =
+        workload.requestsPerMonth *
+        workload.outputTokens *
+        rates.outputPrice /
+        1_000_000;
+
       summary.standardInputCost += cost.standardInputCost;
       summary.cachedInputCost += cost.cachedInputCost;
       summary.standardOutputCost += cost.standardOutputCost;
       summary.batchInputCost += cost.batchInputCost;
       summary.batchOutputCost += cost.batchOutputCost;
       summary.batchProcessingCost += cost.batchProcessingCost;
-      summary.totalCost += cost.totalCost;
+      summary.totalCost += baseInputCost + baseOutputCost;
+      summary.totalInputCost += baseInputCost;
+      summary.totalOutputCost += baseOutputCost;
       summary.cachedInputTokens += cost.cachedInputTokens;
       summary.batchEligibleRequests += cost.batchEligibleRequests;
       summary.unsupportedFeatures.push(...cost.unsupportedFeatures);

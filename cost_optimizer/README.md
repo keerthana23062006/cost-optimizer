@@ -1,44 +1,36 @@
-# React + TypeScript + Vite
+# LLM Cost Optimizer
 
-## LLM workload extraction
+LLM Cost Optimizer helps engineers and founders estimate API spend, compare eligible models, and identify monthly and annual savings. It combines a React workload dashboard with deterministic cost calculations and a server-side AI intake fallback.
 
-The workload form accepts plain-English descriptions and validates extracted fields with Zod. To connect an OpenAI-compatible chat completions API, create a `.env.local` file:
+The app supports manual workloads, plain-English extraction, caching and batch estimates, model routing assumptions, lead capture, and public shareable reports.
 
-```text
-VITE_LLM_API_URL=https://api.example.com/v1/chat/completions
-VITE_LLM_API_KEY=your_api_key
-VITE_LLM_MODEL=gpt-4o-mini
+The model catalog includes OpenAI, Anthropic, Google, Mistral, DeepSeek, and Groq hosted open-weight models.
+
+## Screenshots
+
+Screenshots and the demo video are pending. They must show the workload form, optimization dashboard, public report, and lead capture flow.
+
+## Quick start
+
+```bash
+npm install
+cp .env.example .env
+npm run dev
+npm run build
+npm test -- --run
+npm run lint
 ```
 
-Do not use a production secret directly in a browser build. If API credentials are absent or the request fails, the app creates editable local fallback values instead.
+Production is built with `npm run build`, then started with `npm start`. Environment variables are documented in `.env.example`. LLM credentials belong only in server-side variables. Do not commit real credentials.
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+## Decisions
 
-Currently, two official plugins are available:
+1. React and TypeScript provide an accessible, typed single-page workflow.
+2. Vite provides fast local iteration and a small static production build.
+3. AI is used only for intake; pricing and recommendations remain deterministic.
+4. SQLite keeps local reporting and lead capture dependency-free; hosted Postgres is the next production step.
+5. Public reports expose only model, volume, and savings data.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Live deployment
 
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
-```
-
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+Pending deployment. The local running URL is `http://localhost:4174`.

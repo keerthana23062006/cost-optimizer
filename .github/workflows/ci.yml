@@ -1,0 +1,25 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: cost_optimizer/package-lock.json
+      - run: npm ci
+        working-directory: cost_optimizer
+      - run: npm run lint
+        working-directory: cost_optimizer
+      - run: npx tsc -b
+        working-directory: cost_optimizer
+      - run: npm test -- --run
+        working-directory: cost_optimizer

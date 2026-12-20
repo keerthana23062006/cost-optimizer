@@ -19,19 +19,19 @@ interface Props {
 }
 
 function WorkloadForm({ onAdd }: Props) {
-  const [provider, setProvider] = useState(modelPricing[0].provider);
-  const [model, setModel] = useState(modelPricing[0].model);
+  const [provider, setProvider] = useState("");
+  const [model, setModel] = useState("");
 
-  const [requests, setRequests] = useState("50000");
-  const [inputTokens, setInputTokens] = useState("2000");
-  const [outputTokens, setOutputTokens] = useState("500");
+  const [requests, setRequests] = useState("");
+  const [inputTokens, setInputTokens] = useState("");
+  const [outputTokens, setOutputTokens] = useState("");
 
-  const [taskType, setTaskType] = useState<Workload["taskType"]>("chat");
+  const [taskType, setTaskType] = useState<Workload["taskType"] | "">("");
   const [quality, setQuality] =
-    useState<Workload["qualityRequirement"]>("good_enough");
+    useState<Workload["qualityRequirement"] | "">("");
 
-  const [repeatedPrefix, setRepeatedPrefix] = useState("30");
-  const [batchEligible, setBatchEligible] = useState("10");
+  const [repeatedPrefix, setRepeatedPrefix] = useState("");
+  const [batchEligible, setBatchEligible] = useState("");
 
   const [error, setError] = useState("");
   const [description, setDescription] = useState("");
@@ -40,12 +40,24 @@ function WorkloadForm({ onAdd }: Props) {
 
   function handleProviderChange(value: string) {
     setProvider(value);
-    setModel(modelsForProvider(value)[0]);
+    setModel("");
   }
 
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError("");
+
+    if (
+      !provider ||
+      !model ||
+      !taskType ||
+      !quality ||
+      [requests, inputTokens, outputTokens, repeatedPrefix, batchEligible]
+        .some(value => value.trim() === "")
+    ) {
+      setError("Please complete all workload fields.");
+      return;
+    }
 
     const values = [
       requests,
@@ -82,14 +94,23 @@ function WorkloadForm({ onAdd }: Props) {
       requestsPerMonth: r,
       inputTokens: input,
       outputTokens: output,
-      taskType,
-      qualityRequirement: quality,
+      taskType: taskType as Workload["taskType"],
+      qualityRequirement: quality as Workload["qualityRequirement"],
       repeatedPrefixPercentage: repeated,
       batchEligiblePercentage: batch
     };
 
     onAdd(newWorkload);
     setDescription("");
+    setProvider("");
+    setModel("");
+    setRequests("");
+    setInputTokens("");
+    setOutputTokens("");
+    setTaskType("");
+    setQuality("");
+    setRepeatedPrefix("");
+    setBatchEligible("");
   }
 
   async function handleAnalyze() {
@@ -183,6 +204,7 @@ function WorkloadForm({ onAdd }: Props) {
         value={provider}
         onChange={e => handleProviderChange(e.target.value)}
       >
+        <option value="">Select a provider</option>
         {providers.map(item => (
           <option key={item} value={item}>{item}</option>
         ))}
@@ -192,7 +214,9 @@ function WorkloadForm({ onAdd }: Props) {
       <select
         value={model}
         onChange={e => setModel(e.target.value)}
+        disabled={!provider}
       >
+        <option value="">Select a model</option>
         {modelsForProvider(provider).map(item => (
           <option key={item} value={item}>{item}</option>
         ))}
@@ -202,6 +226,7 @@ function WorkloadForm({ onAdd }: Props) {
       <input
         type="number"
         min="1"
+        placeholder="Enter requests per month"
         value={requests}
         onChange={e => setRequests(e.target.value)}
       />
@@ -210,6 +235,7 @@ function WorkloadForm({ onAdd }: Props) {
       <input
         type="number"
         min="0"
+        placeholder="Enter input tokens"
         value={inputTokens}
         onChange={e => setInputTokens(e.target.value)}
       />
@@ -218,6 +244,7 @@ function WorkloadForm({ onAdd }: Props) {
       <input
         type="number"
         min="0"
+        placeholder="Enter output tokens"
         value={outputTokens}
         onChange={e => setOutputTokens(e.target.value)}
       />
@@ -229,6 +256,7 @@ function WorkloadForm({ onAdd }: Props) {
           setTaskType(e.target.value as Workload["taskType"])
         }
       >
+        <option value="">Select task type</option>
         <option value="chat">Chat</option>
         <option value="classification">Classification</option>
         <option value="summarisation">Summarisation</option>
@@ -246,6 +274,7 @@ function WorkloadForm({ onAdd }: Props) {
           )
         }
       >
+        <option value="">Select quality requirement</option>
         <option value="frontier">Frontier quality</option>
         <option value="good_enough">Good enough</option>
         <option value="cheapest">Cheapest possible</option>
@@ -256,6 +285,7 @@ function WorkloadForm({ onAdd }: Props) {
         type="number"
         min="0"
         max="100"
+        placeholder="Enter 0-100"
         value={repeatedPrefix}
         onChange={e => setRepeatedPrefix(e.target.value)}
       />
@@ -265,6 +295,7 @@ function WorkloadForm({ onAdd }: Props) {
         type="number"
         min="0"
         max="100"
+        placeholder="Enter 0-100"
         value={batchEligible}
         onChange={e => setBatchEligible(e.target.value)}
       />

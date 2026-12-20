@@ -55,58 +55,22 @@ export function extractWorkloadLocally(description: string): WorkloadDescription
   });
 }
 
-function parseJsonContent(content: string): unknown {
-  const trimmed = content.trim();
-  try {
-    return JSON.parse(trimmed);
-  } catch {
-    const match = trimmed.match(/\{[\s\S]*\}/);
-    if (!match) throw new Error("The AI response did not contain valid JSON.");
-    return JSON.parse(match[0]);
-  }
-}
-
 export async function extractWorkloadWithAI(description: string): Promise<WorkloadDescription> {
-  const apiUrl = import.meta.env.VITE_LLM_API_URL as string | undefined;
-  const apiKey = import.meta.env.VITE_LLM_API_KEY as string | undefined;
-  const model = (import.meta.env.VITE_LLM_MODEL as string | undefined) || "gpt-4o-mini";
-
-  if (!apiUrl || !apiKey) {
-    throw new Error("LLM API is not configured. Enter the details manually or use the extracted fallback.");
-  }
-
-  const providerNames = Array.from(new Set(modelPricing.map(item => item.provider)));
-  const response = await fetch(apiUrl, {
+  const response = await fetch("/api/extract", {
     method: "POST",
     headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${apiKey}`
+      "Content-Type": "application/json"
     },
-    body: JSON.stringify({
-      model,
-      temperature: 0,
-      response_format: { type: "json_object" },
-      messages: [
-        {
-          role: "system",
-          content: `Extract an LLM workload. Return only JSON matching these types: provider one of ${JSON.stringify(providerNames)}; model string; requestsPerMonth positive number; inputTokens non-negative number; outputTokens non-negative number; taskType chat|classification|summarisation|code|rag|agentic; qualityRequirement frontier|good_enough|cheapest; repeatedPrefixPercentage 0-100; batchEligiblePercentage 0-100.`
-        },
-        { role: "user", content: description }
-      ]
-    })
+    body: JSON.stringify({ description })
   });
 
   if (!response.ok) {
-    throw new Error(`LLM API request failed (${response.status}).`);
+    const payload = await response.json() as { error?: string };
+    throw new Error(payload.error || `LLM API request failed (${response.status}).`);
   }
 
-  const payload = await response.json() as {
-    choices?: Array<{ message?: { content?: string } }>;
-  };
-  const content = payload.choices?.[0]?.message?.content;
-  if (!content) throw new Error("LLM API returned no content.");
-
-  const result = workloadDescriptionSchema.safeParse(parseJsonContent(content));
+  const payload = await response.json() as unknown;
+  const result = workloadDescriptionSchema.safeParse(payload);
   if (!result.success) {
     throw new Error("The AI result did not pass the workload schema.");
   }
