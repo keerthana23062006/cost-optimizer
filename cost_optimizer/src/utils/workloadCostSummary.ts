@@ -1,7 +1,10 @@
 import type { ModelPricing } from "../data/models";
 import { modelPricing } from "../data/models";
 import type { Workload } from "../types";
-import { calculateBaseCost } from "./calculations";
+import {
+  calculateModelCostBreakdown,
+  type CostBreakdown
+} from "./calculations";
 
 export interface UnavailableWorkloadCost {
   id: string;
@@ -10,11 +13,16 @@ export interface UnavailableWorkloadCost {
   reason: string;
 }
 
-export interface WorkloadCostSummary {
-  totalInputCost: number;
-  totalOutputCost: number;
-  totalCost: number;
+export interface WorkloadFeatureNotice {
+  id: string;
+  provider: string;
+  model: string;
+  message: string;
+}
+
+export interface WorkloadCostSummary extends CostBreakdown {
   unavailableWorkloads: UnavailableWorkloadCost[];
+  featureNotices: WorkloadFeatureNotice[];
 }
 
 export function calculateWorkloadCostSummary(
@@ -22,10 +30,19 @@ export function calculateWorkloadCostSummary(
   pricing: ModelPricing[] = modelPricing
 ): WorkloadCostSummary {
   const summary: WorkloadCostSummary = {
-    totalInputCost: 0,
-    totalOutputCost: 0,
+    standardInputCost: 0,
+    cachedInputCost: 0,
+    standardOutputCost: 0,
+    batchInputCost: 0,
+    batchOutputCost: 0,
+    batchProcessingCost: 0,
     totalCost: 0,
-    unavailableWorkloads: []
+    cachedInputTokens: 0,
+    batchEligibleRequests: 0,
+    unsupportedFeatures: [],
+    pricingNotes: [],
+    unavailableWorkloads: [],
+    featureNotices: []
   };
 
   for (const workload of workloads) {
@@ -46,17 +63,26 @@ export function calculateWorkloadCostSummary(
     }
 
     try {
-      const cost = calculateBaseCost({
-        requests: workload.requestsPerMonth,
-        inputTokens: workload.inputTokens,
-        outputTokens: workload.outputTokens,
-        inputPrice: model.inputPrice,
-        outputPrice: model.outputPrice
-      });
-
-      summary.totalInputCost += cost.inputCost;
-      summary.totalOutputCost += cost.outputCost;
+      const cost = calculateModelCostBreakdown(workload, model);
+      summary.standardInputCost += cost.standardInputCost;
+      summary.cachedInputCost += cost.cachedInputCost;
+      summary.standardOutputCost += cost.standardOutputCost;
+      summary.batchInputCost += cost.batchInputCost;
+      summary.batchOutputCost += cost.batchOutputCost;
+      summary.batchProcessingCost += cost.batchProcessingCost;
       summary.totalCost += cost.totalCost;
+      summary.cachedInputTokens += cost.cachedInputTokens;
+      summary.batchEligibleRequests += cost.batchEligibleRequests;
+      summary.unsupportedFeatures.push(...cost.unsupportedFeatures);
+      summary.pricingNotes.push(...cost.pricingNotes);
+      summary.featureNotices.push(
+        ...[...cost.unsupportedFeatures, ...cost.pricingNotes].map(message => ({
+          id: workload.id,
+          provider: workload.provider,
+          model: workload.model,
+          message
+        }))
+      );
     } catch (error) {
       if (!(error instanceof Error)) {
         throw error;
