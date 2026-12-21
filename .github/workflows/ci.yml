@@ -19,7 +19,9 @@ jobs:
         working-directory: cost_optimizer
       - run: npm run lint
         working-directory: cost_optimizer
+      - run: npm run build
+        working-directory: cost_optimizer
       - run: npx tsc -b
         working-directory: cost_optimizer
-      - run: npm test -- --run
+      - run: npm test
         working-directory: cost_optimizer

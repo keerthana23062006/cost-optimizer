@@ -48,7 +48,7 @@ export const modelPricing: ModelPricing[] = [
     checkedAt: "2026-12-20",
     batchPricing: {
       inputPrice: 4,
-      outputPrice: 24,
+      outputPrice: 20,
       cachedInputPrice: 0.2
     },
     longContextPricing: {
@@ -58,7 +58,7 @@ export const modelPricing: ModelPricing[] = [
       cachedInputPrice: 0.80,
       batchPricing: {
         inputPrice: 8,
-        outputPrice: 36,
+        outputPrice: 30,
         cachedInputPrice: 0.40
       }
     }

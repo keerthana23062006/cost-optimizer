@@ -32,7 +32,7 @@ React and TypeScript support typed components and broad browser support. Vite re
 
 ## Cost and latency bounds
 
-The AI endpoint has a 15-second timeout, 4,000-character input limit, 20 calls per IP per day, and an estimated $5 global/daily cost guard. Credentials remain server-side. The frontend can always operate manually.
+The AI endpoint has a 15-second timeout, 4,000-character input limit, 20 calls per IP per day, a maximum of 10 daily AI calls globally, and reserves $0.50 per call against a $5 daily budget. The reservation is deliberately not refunded when a provider call fails, since a failed response may still incur provider charges. This is a conservative application estimate, not a provider-enforced billing cap; deployment must use a low-cost model and verify its maximum possible per-request cost before claiming a guaranteed $5 cap. Credentials remain server-side. The frontend can always operate manually.
 
 ## Scaling to 10,000 reports per day
 

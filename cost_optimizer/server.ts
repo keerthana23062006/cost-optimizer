@@ -1,3 +1,4 @@
+import "dotenv/config";
 import express, { type Request, type Response, type NextFunction } from "express";
 import { DatabaseSync } from "node:sqlite";
 import { randomUUID } from "node:crypto";
@@ -10,7 +11,9 @@ const app = express();
 app.disable("x-powered-by");
 app.use(express.json({ limit: "256kb" }));
 
-const db = new DatabaseSync(path.join(process.cwd(), "cost-optimizer.sqlite"));
+const db = new DatabaseSync(
+  process.env.DATABASE_PATH || path.join(process.cwd(), "cost-optimizer.sqlite")
+);
 db.exec(`
   CREATE TABLE IF NOT EXISTS reports (
     id TEXT PRIMARY KEY,
@@ -73,6 +76,9 @@ const workloadSchema = z.object({
   qualityRequirement: z.enum(["frontier", "good_enough", "cheapest"]),
   repeatedPrefixPercentage: z.number().finite().min(0).max(100),
   batchEligiblePercentage: z.number().finite().min(0).max(100)
+});
+const extractedWorkloadsSchema = z.object({
+  workloads: z.array(workloadSchema).min(1).max(20)
 });
 
 function today() {
@@ -180,7 +186,8 @@ app.post("/api/leads", abuseTracker("lead"), async (req, res) => {
   let emailResult = { sent: false };
   try {
     emailResult = await awaitSendEmail(parsed.data.email, parsed.data.reportId);
-  } catch {
+  } catch (error) {
+    console.error("Report email delivery failed:", error);
     emailResult = { sent: false };
   }
   res.status(201).json({
@@ -188,14 +195,15 @@ app.post("/api/leads", abuseTracker("lead"), async (req, res) => {
     emailSent: emailResult.sent,
     message: emailResult.sent
       ? "Report saved. Check your email for the link."
-      : "Report saved."
+      : "Report saved, but email delivery is not configured or failed."
   });
 });
 
 async function awaitSendEmail(email: string, reportId?: string) {
   const apiKey = process.env.RESEND_API_KEY;
   const from = process.env.EMAIL_FROM;
-  const appUrl = process.env.APP_URL || "http://localhost:4174";
+  const appUrl =
+    process.env.APP_URL || process.env.RENDER_EXTERNAL_URL || "http://localhost:4174";
   if (!apiKey || !from || !reportId) return { sent: false };
 
   const response = await fetch("https://api.resend.com/emails", {
@@ -227,9 +235,9 @@ app.post("/api/extract", abuseTracker("ai"), async (req, res) => {
     return;
   }
 
-  const apiUrl = process.env.VITE_LLM_API_URL;
-  const apiKey = process.env.VITE_LLM_API_KEY;
-  const model = process.env.VITE_LLM_MODEL || "gpt-4o-mini";
+  const apiUrl = process.env.LLM_API_URL;
+  const apiKey = process.env.LLM_API_KEY;
+  const model = process.env.LLM_MODEL || "gpt-4o-mini";
   if (!apiUrl || !apiKey) {
     res.status(503).json({ error: "LLM API is not configured. Use the manual form." });
     return;
@@ -240,14 +248,22 @@ app.post("/api/extract", abuseTracker("ai"), async (req, res) => {
   const date = today();
   const aiRow = db.prepare("SELECT ai_calls, estimated_cost FROM abuse_usage WHERE key = ? AND date = ?")
     .get(key, date) as { ai_calls: number; estimated_cost: number } | undefined;
-  const globalCostRow = db.prepare(
-    "SELECT COALESCE(SUM(estimated_cost), 0) AS estimated_cost FROM abuse_usage WHERE date = ?"
-  ).get(date) as { estimated_cost: number };
+  const globalUsage = db.prepare(
+    "SELECT COALESCE(SUM(estimated_cost), 0) AS estimated_cost, COALESCE(SUM(ai_calls), 0) AS ai_calls FROM abuse_usage WHERE date = ?"
+  ).get(date) as { estimated_cost: number; ai_calls: number };
   const estimatedCost = aiRow?.estimated_cost ?? 0;
-  if (estimatedCost >= 5 || globalCostRow.estimated_cost >= 5) {
+  const estimatedRequestCost = 0.5;
+  if (
+    estimatedCost + estimatedRequestCost > 5 ||
+    globalUsage.estimated_cost + estimatedRequestCost > 5 ||
+    globalUsage.ai_calls >= 10
+  ) {
     res.status(503).json({ error: "The daily AI cost limit was reached. Use the manual form." });
     return;
   }
+
+  db.prepare("UPDATE abuse_usage SET ai_calls = ai_calls + 1, estimated_cost = estimated_cost + ? WHERE key = ? AND date = ?")
+    .run(estimatedRequestCost, key, date);
 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 15000);
@@ -262,12 +278,13 @@ app.post("/api/extract", abuseTracker("ai"), async (req, res) => {
       body: JSON.stringify({
         model,
         temperature: 0,
+        max_tokens: 512,
         response_format: { type: "json_object" },
         messages: [
           {
             role: "system",
             content:
-              "Extract one LLM workload. Return only JSON with provider, model, requestsPerMonth, inputTokens, outputTokens, taskType chat|classification|summarisation|code|rag|agentic, qualityRequirement frontier|good_enough|cheapest, repeatedPrefixPercentage 0-100, and batchEligiblePercentage 0-100."
+              "Extract one or more distinct LLM workload lines from the description. Return JSON with a workloads array. Each item must have provider, model, requestsPerMonth, inputTokens, outputTokens, taskType chat|classification|summarisation|code|rag|agentic, qualityRequirement frontier|good_enough|cheapest, repeatedPrefixPercentage 0-100, and batchEligiblePercentage 0-100. Do not invent missing numeric values; estimate them only when the text gives enough context, otherwise use zero for percentages and conservative token/request estimates."
           },
           { role: "user", content: description }
         ]
@@ -290,13 +307,11 @@ app.post("/api/extract", abuseTracker("ai"), async (req, res) => {
       const match = content.match(/\{[\s\S]*\}/);
       parsedJson = match ? JSON.parse(match[0]) : null;
     }
-    const parsed = workloadSchema.safeParse(parsedJson);
+    const parsed = extractedWorkloadsSchema.safeParse(parsedJson);
     if (!parsed.success) {
       res.status(502).json({ error: "The AI result did not pass the workload schema." });
       return;
     }
-    db.prepare("UPDATE abuse_usage SET ai_calls = ai_calls + 1, estimated_cost = estimated_cost + 0.002 WHERE key = ? AND date = ?")
-      .run(key, date);
     res.json(parsed.data);
   } catch (error) {
     if (error instanceof Error && error.name === "AbortError") {
@@ -360,6 +375,8 @@ app.get("/report/:id", (req, res) => {
 });
 
 const port = Number(process.env.PORT || 4174);
-app.listen(port, () => {
-  console.log(`Cost Optimizer backend listening on http://localhost:${port}`);
+const server = app.listen(port, () => {
+  const address = server.address();
+  const listenPort = typeof address === "object" && address ? address.port : port;
+  console.log(`Cost Optimizer backend listening on http://localhost:${listenPort}`);
 });

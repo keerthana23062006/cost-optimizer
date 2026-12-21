@@ -14,6 +14,9 @@ export const workloadDescriptionSchema = z.object({
 });
 
 export type WorkloadDescription = z.infer<typeof workloadDescriptionSchema>;
+export const extractedWorkloadsSchema = z.object({
+  workloads: z.array(workloadDescriptionSchema).min(1).max(20)
+});
 
 function extractNumber(text: string, pattern: RegExp, fallback: number) {
   const match = text.match(pattern);
@@ -55,7 +58,7 @@ export function extractWorkloadLocally(description: string): WorkloadDescription
   });
 }
 
-export async function extractWorkloadWithAI(description: string): Promise<WorkloadDescription> {
+export async function extractWorkloadWithAI(description: string): Promise<WorkloadDescription[]> {
   const response = await fetch("/api/extract", {
     method: "POST",
     headers: {
@@ -70,9 +73,9 @@ export async function extractWorkloadWithAI(description: string): Promise<Worklo
   }
 
   const payload = await response.json() as unknown;
-  const result = workloadDescriptionSchema.safeParse(payload);
+  const result = extractedWorkloadsSchema.safeParse(payload);
   if (!result.success) {
     throw new Error("The AI result did not pass the workload schema.");
   }
-  return result.data;
+  return result.data.workloads;
 }

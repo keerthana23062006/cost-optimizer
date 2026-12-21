@@ -40,6 +40,54 @@ header h1 {
   font-weight: 600;
 }
 
+.inferred-label {
+  color: #b45309;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.extracted-workloads {
+  margin-top: 18px;
+  padding: 14px;
+  border: 1px solid #c7d2fe;
+  border-radius: 8px;
+  background: #f8faff;
+}
+
+.extracted-workloads h3 {
+  margin: 0 0 8px;
+  font-size: 15px;
+}
+
+.extracted-workload {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 9px 0;
+  border-top: 1px solid #e2e8f0;
+}
+
+.extracted-workload button {
+  width: auto;
+  margin: 0;
+  padding: 8px 10px;
+  background: #eef2ff;
+  color: #4338ca;
+}
+
+.extracted-workload button:last-child {
+  border: 1px solid #fecaca;
+  background: #fff;
+  color: #b91c1c;
+}
+
+.extracted-workload > span {
+  flex: 1;
+  min-width: 180px;
+}
+
 .workload-form input,
 .workload-form select {
   width: 100%;
@@ -93,6 +141,10 @@ header h1 {
 }
 
 @media (max-width: 600px) {
+  .extracted-workload > span {
+    flex-basis: 100%;
+  }
+
   .container {
     margin: 15px auto;
     padding: 12px;
